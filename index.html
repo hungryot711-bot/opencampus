@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>河原医療大学校 作業療法学科 1日体験授業</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@800&display=swap');
+        
+        html, body { height: 100%; margin: 0; overflow: hidden; position: fixed; width: 100%; background: #000; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+        #app { height: 100%; display: flex; flex-direction: column; transition: background-color 0.5s; font-family: 'Helvetica Neue', Arial, sans-serif; }
+        
+        .mode-novel, .mode-puzzle, .mode-eval { background-color: #000; color: white; }
+        .mode-craft { background-color: #8b4513; } 
+
+        .novel-box { background: rgba(0, 0, 0, 0.9); min-height: 160px; border: 2px solid #60a5fa; cursor: pointer; color: white; z-index: 50; position: relative; }
+        
+        /* 背景レイヤー */
+        .bg-layer { position: absolute; inset: 0; background-size: cover; background-position: center; z-index: 1; transition: background-image 0.3s ease-in-out; }
+        .bg-darken { filter: brightness(0.4); }
+
+        .char-container { position: absolute; bottom: -15vh; width: 100%; display: flex; justify-content: center; align-items: flex-end; z-index: 20; pointer-events: none; }
+        .char-img { height: 115vh; width: auto; object-fit: contain; filter: drop-shadow(0 0 30px rgba(0,0,0,0.8)); }
+
+        /* タイトル画面キャラ：スマホ被り防止 */
+        .title-char-left { position: absolute; bottom: 0; left: 0; height: 40vh; width: 48%; object-fit: contain; z-index: 35; pointer-events: none; }
+        .title-char-right { position: absolute; bottom: 0; right: 0; height: 40vh; width: 48%; object-fit: contain; z-index: 30; pointer-events: none; }
+
+        .pop-title { font-family: 'M PLUS Rounded 1c', sans-serif; line-height: 1.2; text-shadow: 4px 4px 0 #cb4b16, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000; }
+
+        .drop-zone { flex: 1; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.9); margin: 10px; border-radius: 20px; position: relative; border: 2px solid #e2e8f0; z-index: 50; }
+        .silhouette-img { max-height: 250px; filter: brightness(0) opacity(0.1); pointer-events: none; }
+        .parts-shelf { height: 140px; background: #cbd5e1; display: flex; justify-content: center; gap: 10px; align-items: center; padding: 10px; border-radius: 20px 20px 0 0; z-index: 50; overflow-x: auto; }
+        
+        .draggable-bone { width: 70px; height: 110px; object-fit: contain; cursor: grab; z-index: 100; -webkit-user-drag: none; touch-action: none; }
+        .is-dragging-bone { position: fixed; pointer-events: none; transform: scale(1.2); z-index: 999; filter: drop-shadow(0 10px 15px rgba(0,0,0,0.3)); }
+
+        .hint-bubble { position: absolute; top: 10px; right: 10px; display: flex; align-items: center; gap: 8px; z-index: 60; }
+        .hint-text { background: white; color: #1e293b; padding: 8px 12px; border-radius: 15px; font-size: 11px; font-weight: bold; border: 2px solid #60a5fa; position: relative; max-width: 150px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .hint-char { width: 50px; height: 50px; border-radius: 50%; border: 2px solid white; background: #eee; object-fit: cover; }
+
+        .eval-box { background: #1f2937; padding: 1.2rem; border-radius: 1rem; border: 2px solid #10b981; width: 100%; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+
+        .craft-workspace { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; background-color: rgba(210, 180, 140, 0.9); position: relative; z-index: 50; }
+        .coaster-canvas { width: 280px; height: 280px; background: url('coaster_base.png') no-repeat center/cover; border-radius: 50%; position: relative; overflow: hidden; border: 8px solid #8b4513; box-shadow: 0 20px 40px rgba(0,0,0,0.4); }
+        .stamped-mark { position: absolute; pointer-events: none; transform: translate(-50%, -50%); filter: brightness(0) opacity(0.5); mix-blend-mode: multiply; }
+        
+        .hammer-img { position: fixed; width: 80px; height: 80px; background: url('hammer.png') no-repeat center/contain; pointer-events: none; z-index: 9999; transform: translate(-30px, -60px) rotate(-30deg); display: none; }
+        .hammer-img.active { display: block; }
+        .hammer-img.hit { transform: translate(-30px, -40px) rotate(0deg); }
+
+        /* スタンプ：横1列スワイプ */
+        .stamp-selector { display: flex; flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; gap: 10px; padding: 12px; background: #3e2723; width: 100%; border-top: 4px solid #2d1b10; z-index: 60; -webkit-overflow-scrolling: touch; }
+        .stamp-btn { width: 55px; height: 55px; background: #5d4037; border: 3px solid transparent; border-radius: 12px; flex-shrink: 0; padding: 5px; }
+        .stamp-btn.active { border-color: #ffab40; background: #795548; }
+
+        .image-modal-overlay { position: absolute; inset: 0; z-index: 300; background: rgba(0,0,0,0.9); display: flex; align-items: center; justify-content: center; padding: 20px; cursor: pointer; }
+        .modal-display-img { max-width: 100%; max-height: 85%; border-radius: 10px; box-shadow: 0 0 40px rgba(255,255,255,0.2); border: 3px solid white; }
+
+        .fade-enter-active, .fade-leave-active { transition: opacity 0.5s; }
+        .fade-enter-from, .fade-leave-to { opacity: 0; }
+    </style>
+</head>
+<body>
+    <div id="app" :class="mainModeClass">
+        
+        <transition name="fade">
+            <div v-if="mode === 'title'" class="absolute inset-0 z-[200] flex flex-col items-center justify-center overflow-hidden">
+                <div class="bg-layer bg-darken" style="background-image: url('gate.jpg')"></div>
+                <img src="teacher.png" class="title-char-left">
+                <img src="all-students.png" class="title-char-right">
+                <div class="relative z-[210] text-center px-4 mb-20">
+                    <div class="pop-title text-white text-2xl mb-1">河原医療大学校</div>
+                    <div class="pop-title text-yellow-400 text-5xl mb-2">作業療法学科</div>
+                    <div class="pop-title text-white text-3xl mb-8">体験入学ツアー</div>
+                    <div class="text-white text-xs mb-6 font-bold bg-black/50 py-1 px-4 rounded-full inline-block">※音が出ます。音量にご注意ください。</div>
+                    <br>
+                    <button @click="startGame" class="bg-orange-500 hover:bg-orange-600 text-white text-2xl font-black px-12 py-5 rounded-full border-b-8 border-orange-800 shadow-2xl active:border-b-0 transition-all">ツアーをはじめる！</button>
+                </div>
+            </div>
+        </transition>
+
+        <div v-if="mode !== 'title'" class="bg-layer" :style="bgStyle"></div>
+        
+        <transition name="fade">
+            <div v-if="mode !== 'title' && currentCharacterImg && !isCraftMode && !isPuzzleMode" :key="currentCharacterImg" class="char-container">
+                <img :src="currentCharacterImg" class="char-img">
+            </div>
+        </transition>
+
+        <transition name="fade">
+            <div v-if="isModalVisible" class="image-modal-overlay" @click="closeModal">
+                <img :src="currentModalImage" class="modal-display-img">
+                <div class="absolute bottom-10 text-white animate-pulse font-bold">タップして次へ</div>
+            </div>
+        </transition>
+
+        <div v-if="mode !== 'title'" class="flex-1 flex flex-col relative justify-end">
+            
+            <div v-if="isNovelMode" class="w-full p-4 pb-12 flex flex-col z-50">
+                <div v-if="currentName && !isChoosing" class="inline-block bg-blue-600 px-4 py-1 rounded-t-lg text-sm font-bold ml-2 self-start">{{ currentName }}</div>
+                <div v-if="!isChoosing" class="novel-box w-full p-6 rounded-lg shadow-2xl relative" @click="nextStep">
+                    <p class="text-lg leading-relaxed whitespace-pre-wrap">{{ currentMessage }}</p>
+                    <div class="absolute bottom-2 right-4 animate-bounce text-xs text-blue-300">▼ CLICK</div>
+                </div>
+
+                <div v-if="isChoosing" class="absolute inset-0 flex flex-col justify-center items-center p-6 bg-black/40 z-[100]">
+                    <div class="mb-6 text-xl font-bold text-center text-white drop-shadow-lg">{{ currentChoicesLabel }}</div>
+                    <div class="w-full space-y-4 max-w-xs">
+                        <button v-for="c in currentChoices" @click="makeChoice(c)" class="w-full bg-white text-blue-900 py-4 rounded-xl font-bold shadow-lg border-2 border-blue-400 active:scale-95 transition-transform">{{ c.text }}</button>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="isPuzzleMode && randomizedBones.length > 0" class="h-full flex flex-col bg-slate-100/80 text-slate-800 z-50">
+                <div class="p-4 bg-blue-600 text-white font-bold text-center shadow">2限目：解剖学パズル</div>
+                <div class="p-3 bg-yellow-100 border-b-2 border-yellow-300 text-center">
+                    <div class="text-xs font-bold text-yellow-800 animate-pulse">下のパーツから<span class="text-red-600 text-lg">「{{ randomizedBones[puzzleIdx].name }}」</span>を探して、シルエットに重ねよう！</div>
+                </div>
+                <div class="drop-zone" ref="puzzleZone">
+                    <div class="hint-bubble">
+                        <div class="hint-text">{{ randomizedBones[puzzleIdx].hint }}</div>
+                        <img src="face.png" class="hint-char" @error="(e) => e.target.src='y-chan.png'">
+                    </div>
+                    <img :src="randomizedBones[puzzleIdx].imgSrc" class="silhouette-img">
+                </div>
+                <div class="parts-shelf">
+                    <div v-for="b in shuffledShelfBones" :key="'shelf-'+b.id" class="w-[70px] h-[110px] flex items-center justify-center">
+                        <img v-if="!b.placed" 
+                             :src="b.imgSrc" 
+                             class="draggable-bone" 
+                             :class="{'is-dragging-bone': isDraggingBone && dragBoneTarget.id === b.id}" 
+                             :style="isDraggingBone && dragBoneTarget.id === b.id ? boneDragStyle : {}" 
+                             @mousedown.prevent="startBoneDrag($event, b)" 
+                             @touchstart.prevent="startBoneDrag($event, b)">
+                    </div>
+                </div>
+                <div v-if="showPuzzleDesc" class="absolute inset-0 bg-black/80 z-[1000] flex items-center justify-center p-6 text-white text-center">
+                    <div class="bg-white p-6 rounded-3xl w-full border-4 border-blue-400 text-slate-800 shadow-2xl">
+                        <h3 class="text-2xl font-bold text-blue-600 mb-4">正解！{{ randomizedBones[puzzleIdx].name }}</h3>
+                        <p class="text-sm text-slate-600 mb-6 font-bold">{{ randomizedBones[puzzleIdx].description }}</p>
+                        <button @click="nextPuzzle" class="w-full bg-blue-600 text-white py-4 rounded-xl font-bold">次へ</button>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="isEvalMode" class="absolute inset-0 z-50 flex flex-col items-center justify-center p-6">
+                <div class="absolute inset-0 bg-black/30 -z-10"></div>
+                <div v-if="!evalResult" class="eval-box text-center">
+                    <h3 class="text-xl font-bold text-green-400 mb-2 text-white">3限目：評価学 (ROM測定)</h3>
+                    <p class="text-sm font-bold text-yellow-400 mb-4">対象：<span class="text-lg">{{ evalImages[evalIdx].part }} ({{ evalImages[evalIdx].motion }})</span></p>
+                    <div class="bg-white rounded-lg mb-4 h-40 flex items-center justify-center overflow-hidden"><img :src="evalImages[evalIdx].url" class="max-h-full object-contain"></div>
+                    <p class="text-3xl font-mono text-yellow-400 mb-4 font-black">{{ evalValue }}°</p>
+                    <input type="range" v-model="evalValue" min="0" max="180" class="w-full h-10 mb-6 cursor-pointer">
+                    <button @click="submitEval" class="w-full bg-green-500 text-white py-4 rounded-full font-bold shadow-lg">決定</button>
+                </div>
+                <div v-if="evalResult" class="bg-white p-8 rounded-3xl w-full text-center border-4 text-slate-800 shadow-2xl" :class="evalResult.isCorrect ? 'border-green-500 text-green-600' : 'border-red-500 text-red-600'">
+                    <div class="text-6xl mb-2">{{ evalResult.isCorrect ? '◯' : '×' }}</div>
+                    <p class="text-xl font-bold mb-4">{{ evalImages[evalIdx].part }} ({{ evalImages[evalIdx].motion }}) の正解は<br>約 {{ evalResult.answer }}° でした</p>
+                    <button @click="closeEval" class="w-full bg-gray-800 text-white py-4 rounded-xl font-bold">次へ</button>
+                </div>
+            </div>
+
+            <div v-if="isCraftMode" class="h-full flex flex-col z-50">
+                <div class="p-4 bg-[#5d4037] text-white flex justify-between items-center shadow-lg border-b-2 border-[#3e2723]">
+                    <div><h2 class="font-bold text-orange-200 text-lg text-left">4限目：基礎作業学</h2><p class="text-[11px] font-bold text-white text-left">刻印でコースターをデザインしよう！</p></div>
+                    <button @click="finishCraft" class="bg-orange-600 px-5 py-2 rounded-lg font-bold text-sm text-white">完成！</button>
+                </div>
+                <div class="craft-workspace" @mousedown="updateHammer" @touchstart="updateHammer">
+                    <div class="coaster-canvas" @click="placeStamp" ref="craftCanvas">
+                        <img v-for="(s, i) in craftPlaced" :key="i" :src="s.src" class="stamped-mark" :style="{ left: s.x + 'px', top: s.y + 'px', width: s.size + 'px' }">
+                    </div>
+                </div>
+                <div class="stamp-selector">
+                    <button v-for="s in craftStamps" :key="s.id" @click="selectedStamp = s" class="stamp-btn flex items-center justify-center" :class="{ active: selectedStamp.id === s.id }">
+                        <img :src="s.src" class="max-h-full max-w-full">
+                    </button>
+                </div>
+                <div class="hammer-img" :class="{'active': hammerActive, 'hit': isHitting}" :style="{ left: mouseX + 'px', top: mouseY + 'px' }"></div>
+                <div v-if="showCraftFinish" class="absolute inset-0 bg-black/95 z-[2000] flex flex-col items-center justify-center p-6 text-white text-center">
+                    <h3 class="text-3xl font-bold text-orange-400 mb-6 text-white">完成！</h3>
+                    <div class="coaster-canvas mb-10 mx-auto scale-110 pointer-events-none shadow-none">
+                         <img v-for="(s, i) in craftPlaced" :key="'f-'+i" :src="s.src" class="stamped-mark" :style="{ left: s.x + 'px', top: s.y + 'px', width: s.size + 'px' }">
+                    </div>
+                    <button @click="closeCraftModal" class="w-full bg-blue-600 py-4 rounded-xl font-bold shadow-lg">ツアーを終了する</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, computed, watch } = Vue;
+
+        createApp({
+            setup() {
+                const sceneIdx = ref(0);
+                const isChoosing = ref(false);
+                const currentChoices = ref([]);
+                const currentChoicesLabel = ref('');
+                const mode = ref('title');
+                const lastBg = ref('gate.jpg');
+                const isModalVisible = ref(false);
+                const currentModalImage = ref('');
+
+                // 音源定義
+                const sound = {
+                    bgmNovel: new Audio('bgm_novel.mp3'), bgmPuzzle: new Audio('bgm_puzzle.mp3'), bgmEval: new Audio('bgm_eval.mp3'), bgmCraft: new Audio('bgm_craft.mp3'),
+                    chime: new Audio('chime.mp3'), correct: new Audio('correct.mp3'), wrong: new Audio('wrong.mp3'), hammer: new Audio('hammer_sound.mp3')
+                };
+                Object.values(sound).forEach(s => { if(s.src.includes('bgm')) s.loop = true; });
+
+                const stopAllBGM = () => { [sound.bgmNovel, sound.bgmPuzzle, sound.bgmEval, sound.bgmCraft].forEach(s => { s.pause(); s.currentTime = 0; }); };
+                const playBGM = (bgm) => { stopAllBGM(); bgm.play().catch(e => {}); };
+                const playSE = (se) => { se.currentTime = 0; se.play().catch(e => {}); };
+
+                // プリロード画像URLリスト
+                const imageList = [
+                    'teacher.png', 'ehime.png', 'a-chan.png', 'y-chan.png', 's-kun.png', 'w-san.png', 'h-kun.png', 'hino.png', 'all-students.png', 'face.png', 'tanaka.png',
+                    'classroom.jpg', 'classroom2.jpg', 'hallway.jpg', 'lab.jpg', 'clinic.jpg', 'artroom.jpg', 'gate.jpg', 'woodwork.jpg', 'adl.jpg', 'hall.jpg', 'shops.jpg',
+                    'menu.jpg', 'bento.jpg', 'ot1.png', 'ot2.png', 'kaibou.png', 'item_photo.jpg'
+                ];
+                // 起動時にプリロードを実行
+                imageList.forEach(src => { const img = new Image(); img.src = src; });
+
+                watch(sceneIdx, (newIdx) => {
+                    const scene = scenario[newIdx];
+                    if (scene && scene.text && (scene.text.includes('キーンコーンカーンコーン') || scene.text.includes('チャイム'))) playSE(sound.chime);
+                    if (newIdx === 0 && mode.value !== 'title') playBGM(sound.bgmNovel);
+                });
+
+                // --- シナリオデータ（全解説・全エンディング・全クイズを含む） ---
+                const scenario = [
+                    { name: '丹生谷', text: '初めまして、教員の丹生谷です。今日は河原医療大学校の一日転入生として楽しんでいってくれ。', bg: 'gate.jpg', img: 'teacher.png' },
+                    { name: '丹生谷', text: 'ここ河原医療大学校は愛媛県の松山市にある。県内最大級の医療系専門学校なんだ。', bg: 'gate.jpg', img: 'ehime.png' },
+                    { name: '丹生谷', text: 'もうすぐ9時だね、ホームルームが始まるから一緒に教室へ行こう。', bg: 'gate.jpg', img: 'teacher.png' },
+                    { name: 'システム', text: '（キーンコーンカーンコーン…）', bg: 'hallway.jpg', img: '' },
+                    { name: '学生一同', text: '礼、よろしくお願いします！', bg: 'classroom.jpg', img: '' },
+                    { name: '丹生谷', text: 'おはよう。今日から 1日体験入学として、このクラスに新しい仲間が加わることになった。', bg: 'classroom.jpg', img: 'teacher.png' },
+                    { name: '丹生谷', text: 'みんな、仲良くしてやってくれ。自己紹介は後にして、まずは席について。', bg: 'classroom.jpg', img: 'teacher.png' },
+                    { name: 'Aちゃん', text: 'わあ、転校生！？ よろしくね！ 作業療法のこと、いろいろ教えるからね！', bg: 'classroom.jpg', img: 'a-chan.png' },
+                    { name: 'Sくん', text: 'よろしく。今日は面白い授業が多いから、きっと楽しめると思うよ。', bg: 'classroom.jpg', img: 's-kun.png' },
+                    { name: '丹生谷', text: 'では、今日の時間割を説明するぞ。', bg: 'classroom.jpg', img: 'teacher.png', showImage: 'menu.jpg' },
+                    { name: 'Yちゃん', text: '最初の授業は作業療法概論だね、作業療法士について一緒に学ぼう！', bg: 'classroom.jpg', img: 'y-chan.png' },
+                    { name: '丹生谷', text: 'それでは、1限目の作業療法概論の授業を始めるよ。', bg: 'classroom2.jpg', img: 'teacher.png' },
+                    { name: '丹生谷', text: '作業療法は、専門的な知識を用いて障害がある方やケガや病気になった方々の心と体を両方からサポートする職業だよ！', bg: 'classroom2.jpg', img: 'ot1.png' },
+                    { name: '丹生谷', text: '作業療法士は病院だけでなく様々な場所で活躍している国家資格なんだ！', bg: 'classroom2.jpg', img: 'ot2.png' },
+                    { name: '丹生谷', text: 'ここで小テストだ！クイズで理解を深めてみよう！', bg: 'classroom2.jpg', img: 'teacher.png' },
+                    { choiceLabel: 'Q1：作業療法が対象とするのは？', choice: [{ text: '体の怪我だけ', nextText: '残念。実は「心」や「脳」の疾患も対象なんだ。', correct: false }, { text: '体・心・発達のすべて', nextText: 'その通り！あらゆる理由で「生活」が難しくなった人を助けるんだ。', correct: true }] },
+                    { name: '丹生谷', text: '' },
+                    { choiceLabel: 'Q2：作業療法の「作業」とは？', choice: [{ text: '食事や遊びも含まれる', nextText: '正解！その人にとって大切な活動はすべて「作業」なんだ。', correct: true }, { text: '仕事（労働）のことだけ', nextText: '実は、遊びや着替えも立派な「作業」として扱うんだよ。', correct: false }] },
+                    { name: '丹生谷', text: '' },
+                    { choiceLabel: 'Q3：作業療法士が大切にする視点は？', choice: [{ text: '病気そのものを治す', nextText: '医学的視点も大事だが、OTは「その人らしい生活」を重視する。', correct: false }, { text: 'その人らしい生活を送る', nextText: '大正解！患者さんが笑顔で暮らせる方法を一緒にデザインする仕事だ。', correct: true }] },
+                    { name: '丹生谷', text: '' },
+                    { choiceLabel: 'Q4：作業療法の魅力は？', choice: [{ text: '道具や遊びを工夫して使う', nextText: 'そう！趣味や日々の生活動作も立派なリハビリになるのがOTの面白さだ。', correct: true }, { text: 'ひたすら筋トレをする', nextText: '筋トレもするが、趣味活動を訓練に変えたり、OTはもっと「楽しみ」を取り入れた工夫が得意なんだ。', correct: false }] },
+                    { name: '丹生谷', text: '' },
+                    { name: '丹生谷', text: '全問お疲れ様！これで1限目を終わるね。次は2限目「解剖学」の時間だ。手工芸室へ移動しよう。', bg: 'classroom2.jpg', img: 'teacher.png' },
+                    { name: '日野', text: 'こんにちは、解剖学を担当する学科長の日野です。どうぞよろしく。', bg: 'artroom.jpg', img: 'hino.png' },
+                    { name: '日野', text: '解剖学は体の構造について詳しく学びます。医療職である作業療法士においては基礎となる大切な科目です。', bg: 'artroom.jpg', img: 'kaibou.png' },
+                    { name: '日野', text: '1年生の授業では初めに「骨」を学びます。今日は一緒にパズルを解いて、代表的な骨について学んでみましょう。', bg: 'artroom.jpg', img: 'hino.png' },
+                    { trigger: 'puzzle', bg: 'lab.jpg' },
+                    { name: 'Sくん', text: 'お疲れ様！解剖学はちょっと難しいけど、学んでいくとどんどん楽しくなるよ！', bg: 'artroom.jpg', img: 's-kun.png' },
+                    { name: '日野', text: '医学の勉強って難しそうなイメージがあるかもしれませんが、当学科ではマンツーマン指導に力を入れているから、安心して学んでくださいね。', bg: 'artroom.jpg', img: 'hino.png' },
+                    
+                    // 昼休み
+　　　　　　　　　　{ name: 'システム', text: '（キーンコーンカーンコーン…）', bg: 'hallway.jpg', img: '' },
+                    { name: 'Yちゃん', text: 'ちょうどお昼休みだね。どこでお昼を食べようか？', bg: 'hallway.jpg', img: 'y-chan.png' },
+                    { choiceLabel: '行き先を選択してね', choice: [
+                        { text: '木工・金工室', bg: 'woodwork.jpg', after: [{ name: 'Yちゃん', text: '木工・金工室に行ってみよう！' }, { name: 'Yちゃん', text: 'ここは木工の道具が揃っていて、作業の特性について学ぶ場所だよ。' }, { name: 'Yちゃん', text: '実際にのこぎりを使うのも訓練の一環なんだ！' }] },
+                        { text: '日常生活活動室', bg: 'adl.jpg', after: [{ name: 'Aちゃん', text: '日常生活活動室を見てみよう！' }, { name: 'Aちゃん', text: 'ここは家を再現した空間があって、生活の動きや支援について学べるんだ。' }, { name: 'Aちゃん', text: '福祉用具もたくさん置いてあるよ！' }] },
+                        { text: '学生ホール', bg: 'hall.jpg', after: [{ name: 'Sくん', text: '学生ホールでゆっくりしよう！' }, { name: 'Sくん', text: 'ここは、自動販売機などがあって、みんながくつろげる場所なんだよ。' }, { name: 'Sくん', text: 'お昼時はいつも賑わっているんだ。' }] }
+                    ]},
+                    { name: '', text: '' }, { name: '', text: '' }, { name: '', text: '' }, 
+                    { name: 'Aちゃん', text: '美味しそうなお弁当だったね！学校の周りにも美味しいお店がたくさんあるから、今度一緒に行こうね！', bg: 'hallway.jpg', img: 'a-chan.png', showImage: 'bento.jpg' },
+                    { name: 'システム', text: '（キーンコーンカーンコーン…）', bg: 'hallway.jpg', img: '' },
+                    
+                    { name: 'Wさん', text: '次は3限目の「評価学」の授業だよ。この授業では実技もあるよ！', bg: 'clinic.jpg', img: 'w-san.png' },
+                    { name: '田中', text: '評価学担当の田中です！\nこの授業は患者さんが何に困っているのか、原因を検査して分析するための科目になります。', bg: 'clinic.jpg', img: 'tanaka.png' },
+{ name: 'Wさん', text: '患者さんの治療を行うにはまずは分析からだもんね！', bg: 'clinic.jpg', img: 'w-san.png' },
+
+
+                    { name: '田中', text: '今日は人の関節がどの程度動くのか実際に検査してみましょう。表示される写真の人の関節の角度を答えてみてください。', bg: 'clinic.jpg', img: 'tanaka.png' },
+                    { trigger: 'eval', bg: 'clinic.jpg' },
+                    { name: 'システム', text: '（キーンコーンカーンコーン…）', bg: 'hallway.jpg', img: '' },
+                    
+                    { name: 'Hくん', text: 'ふぅ、いよいよ次が最後の授業だね、手工芸室へ移動しよう！', bg: 'hallway.jpg', img: 'h-kun.png' },
+                    { name: 'Hくん', text: '最後は4限目、基礎作業学だね！この授業では様々な作業活動を体験するよ！', bg: 'artroom.jpg', img: 'h-kun.png' },
+                    { name: '丹生谷', text: '作業活動を行うことは動作の訓練のみならず、精神面での治療効果も期待されますよ。今日は数ある活動の中から革細工に挑戦してみましょう。', bg: 'artroom.jpg', img: 'teacher.png' },
+                    { name: '丹生谷', text: '丸い革を使ってコースターのデザインをしてみましょう！', bg: 'artroom.jpg', img: 'teacher.png' , showImage: 'item_photo.jpg'},
+                    { trigger: 'craft', bg: 'artroom.jpg' },
+                    
+                    { name: 'Aちゃん', text: '今日の体験授業、どうだった？\n革細工、すごく集中して作ってたね！いい感じだよ！', bg: 'gate.jpg', img: 'a-chan.png' },
+                    { name: 'Sくん', text: '作業療法学科って、こうして「生活の中の動き」を深く学んでいくんだ。難しさもあるけど、やりがいがあるよ。', bg: 'gate.jpg', img: 's-kun.png' },
+                    { name: 'Yちゃん', text: 'この学校は街中にあって、いろんなお店にすぐに行けるから\n放課後もとっても楽しいよ！', bg: 'gate.jpg', img: 'y-chan.png' },
+                    { name: 'Wさん', text: '3限目の評価学みたいに、身体の不思議に触れるのも面白いよ。\nみんなと学べるの、楽しみにしてるね。', bg: 'gate.jpg', img: 'w-san.png' },
+                    { name: 'Hくん', text: 'もし迷ってるなら、次はオープンキャンパスに来てみて！\n僕たちも先輩として案内するからさ。', bg: 'gate.jpg', img: 'h-kun.png' },
+                    { name: '丹生谷', text: '1日体験、お疲れ様。人の人生に寄り添う素晴らしい仕事だ。\n君の未来を、ここ河原医療大学校で一緒にデザインしていける日を待っているよ。', bg: 'gate.jpg', img: 'teacher.png' },
+                    { name: 'クラスメイト一同', text: '今日は本当にありがとう！河原医療大学校で待ってるよー！', bg: 'gate.jpg', img: 'all-students.png' },
+                    { text: '（クリックでホームページへ移動します）', bg: 'black', img: '', link: 'https://medical.kawahara.ac.jp/academics/ot/' }
+                ];
+
+                const mainModeClass = computed(() => `mode-${mode.value}`);
+                const currentScenario = computed(() => scenario[sceneIdx.value] || {});
+                const currentName = computed(() => currentScenario.value.name || '');
+                const currentMessage = computed(() => currentScenario.value.text || '');
+                const bgStyle = computed(() => {
+                    let bg = currentScenario.value.bg;
+                    if (bg) lastBg.value = bg; else bg = lastBg.value;
+                    return bg === 'black' ? { backgroundColor: '#000' } : { backgroundImage: `url(${bg})` };
+                });
+                const currentCharacterImg = computed(() => currentScenario.value.img || '');
+                const isNovelMode = computed(() => mode.value === 'novel');
+                const isPuzzleMode = computed(() => mode.value === 'puzzle');
+                const isEvalMode = computed(() => mode.value === 'eval');
+                const isCraftMode = computed(() => mode.value === 'craft');
+
+                const startGame = () => { mode.value = 'novel'; playBGM(sound.bgmNovel); shufflePuzzleBones(); };
+                const closeModal = () => { isModalVisible.value = false; sceneIdx.value++; };
+
+                const nextStep = () => {
+                    if (isChoosing.value || isModalVisible.value) return;
+                    const nextIdx = sceneIdx.value + 1;
+                    if (nextIdx < scenario.length) {
+                        const next = scenario[nextIdx];
+                        if (next.showImage) { currentModalImage.value = next.showImage; isModalVisible.value = true; return; }
+                        if (next.trigger) { 
+                            if (next.bg) lastBg.value = next.bg; mode.value = next.trigger; sceneIdx.value = nextIdx;
+                            if(next.trigger === 'puzzle') shufflePuzzleBones();
+                            if(next.trigger === 'eval') playBGM(sound.bgmEval);
+                            if(next.trigger === 'craft') playBGM(sound.bgmCraft);
+                        } else if (next.choice) { 
+                            sceneIdx.value = nextIdx; isChoosing.value = true; currentChoices.value = next.choice; currentChoicesLabel.value = next.choiceLabel || ''; if (next.bg) lastBg.value = next.bg;
+                        } else if (next.link) { window.location.href = next.link; }
+                        else { sceneIdx.value = nextIdx; }
+                    }
+                };
+
+                const makeChoice = (c) => {
+                    isChoosing.value = false;
+                    if (c.correct !== undefined) { if (c.correct) playSE(sound.correct); else playSE(sound.wrong); }
+                    if (c.nextText) scenario[sceneIdx.value + 1].text = c.nextText;
+                    if (c.after) {
+                        c.after.forEach((step, i) => {
+                            const target = scenario[sceneIdx.value + 1 + i];
+                            if (target) { target.name = step.name; target.text = step.text; if (c.bg) target.bg = c.bg; if (step.img) target.img = step.img; }
+                        });
+                    }
+                    sceneIdx.value++;
+                };
+
+                // --- 2限目：パズル ---
+                const puzzleZone = ref(null); const puzzleIdx = ref(0); const showPuzzleDesc = ref(false); const isDraggingBone = ref(false); const dragBoneTarget = ref(null); const boneDragX = ref(0); const boneDragY = ref(0);
+                const puzzleBones = [
+                    { id: 1, name: '胸骨', imgSrc: 'kyokotsu.png', description: '胸の中央にある骨。心臓を守ります。', hint: '体の真ん中にあるよ！' },
+                    { id: 2, name: '肩甲骨', imgSrc: 'kenkou.png', description: '腕の動きを支える土台です。', hint: '背中の天使の羽のような骨だよ' },
+                    { id: 3, name: '上腕骨', imgSrc: 'jouwan.png', description: '二の腕の骨。リーチ動作に重要。', hint: '二の腕にある太い骨を探して！' },
+                    { id: 4, name: '大腿骨', imgSrc: 'daitai.png', description: '人体で最も長い骨。歩行の要。', hint: '足の付け根から膝までの長い骨だね' },
+                    { id: 5, name: '脛骨', imgSrc: 'keikotsu.png', description: 'すねの骨。体重を支えます。', hint: '「弁慶の泣き所」とも呼ばれる骨だよ' }
+                ];
+                const randomizedBones = ref([]); const shuffledShelfBones = ref([]);
+                const shufflePuzzleBones = () => {
+                    const list = [...puzzleBones].sort(() => Math.random() - 0.5);
+                    randomizedBones.value = list.map(b => ({...b, placed: false}));
+                    shuffledShelfBones.value = [...list].sort(() => Math.random() - 0.5).map(b => ({...b, placed: false}));
+                    puzzleIdx.value = 0;
+                };
+                const boneDragStyle = computed(() => ({ left: `${boneDragX.value - 45}px`, top: `${boneDragY.value - 70}px` }));
+                const startBoneDrag = (e, b) => { if (b.id !== randomizedBones.value[puzzleIdx.value].id) return; isDraggingBone.value = true; dragBoneTarget.value = b; updateBonePos(e); window.addEventListener('mousemove', moveBone); window.addEventListener('touchmove', moveBone, {passive: false}); window.addEventListener('mouseup', endBone); window.addEventListener('touchend', endBone); };
+                const updateBonePos = (e) => { const p = (e.touches && e.touches[0]) || e; boneDragX.value = p.clientX; boneDragY.value = p.clientY; };
+                const moveBone = (e) => { if (e.cancelable) e.preventDefault(); updateBonePos(e); };
+                const endBone = () => { 
+                    if(!isDraggingBone.value) return; const rect = puzzleZone.value.getBoundingClientRect();
+                    if (boneDragX.value > rect.left && boneDragX.value < rect.right && boneDragY.value > rect.top && boneDragY.value < rect.bottom) { 
+                        showPuzzleDesc.value = true; randomizedBones.value[puzzleIdx.value].placed = true;
+                        const shelfItem = shuffledShelfBones.value.find(s => s.id === dragBoneTarget.value.id);
+                        if(shelfItem) shelfItem.placed = true; playSE(sound.correct); 
+                    } else { playSE(sound.wrong); }
+                    isDraggingBone.value = false; window.removeEventListener('mousemove', moveBone); window.removeEventListener('touchmove', moveBone);
+                };
+                const nextPuzzle = () => { showPuzzleDesc.value = false; if (puzzleIdx.value < randomizedBones.value.length - 1) puzzleIdx.value++; else { mode.value = 'novel'; playBGM(sound.bgmNovel); nextStep(); } };
+
+                // --- 3限目：評価学 ---
+                const evalIdx = ref(0); const evalValue = ref(90); const evalResult = ref(null); 
+                const evalImages = [{url:'eval1.jpg', part:'肘関節', motion: '屈曲', answer:145}, {url:'eval2.jpg', part:'肩関節', motion: '屈曲', answer:180}, {url:'eval3.jpg', part:'手関節', motion: '背屈', answer:65}];
+                const submitEval = () => { const ans = evalImages[evalIdx.value].answer; const isCorrect = Math.abs(evalValue.value - ans) <= 15; evalResult.value = { isCorrect, answer: ans }; if (isCorrect) playSE(sound.correct); else playSE(sound.wrong); };
+                const closeEval = () => { evalResult.value = null; if (evalIdx.value < evalImages.length - 1) { evalIdx.value++; evalValue.value = 90; } else { mode.value = 'novel'; playBGM(sound.bgmNovel); nextStep(); } };
+
+                // --- 4限目：革細工 ---
+                const craftCanvas = ref(null); const craftPlaced = ref([]); const showCraftFinish = ref(false); const hammerActive = ref(false); const isHitting = ref(false); const mouseX = ref(0); const mouseY = ref(0);
+                const craftStamps = [
+                    {id:1, src:'image_5.png', size:50}, {id:2, src:'image_6.png', size:45}, {id:3, src:'image_7.png', size:45}, {id:4, src:'image_8.png', size:50}, 
+                    {id:5, src:'image_9.png', size:45}, {id:6, src:'image_10.png', size:50}, {id:7, src:'image_11.png', size:45}
+                ];
+                const selectedStamp = ref(craftStamps[0]); 
+                const updateHammer = (e) => { const p = (e.touches && e.touches[0]) || e; mouseX.value = p.clientX; mouseY.value = p.clientY; };
+                const placeStamp = (e) => { 
+                    if (showCraftFinish.value) return; 
+                    const rect = craftCanvas.value.getBoundingClientRect(); 
+                    const x = ((e.clientX || (e.touches && e.touches[0].clientX))) - rect.left; 
+                    const y = ((e.clientY || (e.touches && e.touches[0].clientY))) - rect.top; 
+                    if (Math.sqrt(Math.pow(x - 140, 2) + Math.pow(y - 140, 2)) > 135) return; 
+                    updateHammer(e); 
+                    craftPlaced.value.push({ src: selectedStamp.value.src, x, y, size: selectedStamp.value.size }); 
+                    hammerActive.value = true; isHitting.value = true; playSE(sound.hammer); 
+                    setTimeout(() => isHitting.value = false, 80); setTimeout(() => hammerActive.value = false, 400); 
+                    if (navigator.vibrate) navigator.vibrate(30); 
+                };
+                const finishCraft = () => { showCraftFinish.value = true; playSE(sound.correct); }; 
+                const closeCraftModal = () => { showCraftFinish.value = false; mode.value = 'novel'; playBGM(sound.bgmNovel); nextStep(); };
+
+                watch(mode, (newMode) => {
+                    if (newMode === 'puzzle') playBGM(sound.bgmPuzzle);
+                    if (newMode === 'eval') playBGM(sound.bgmEval);
+                    if (newMode === 'craft') playBGM(sound.bgmCraft);
+                });
+
+                return { 
+                    sceneIdx, isChoosing, currentChoices, currentChoicesLabel, mode, lastBg, isModalVisible, currentModalImage, mainModeClass, currentScenario, currentName, currentMessage, bgStyle, currentCharacterImg, isNovelMode, isPuzzleMode, isEvalMode, isCraftMode, startGame, closeModal, nextStep, makeChoice, puzzleZone, puzzleIdx, showPuzzleDesc, isDraggingBone, dragBoneTarget, boneDragStyle, startBoneDrag, nextPuzzle, evalIdx, evalValue, evalResult, evalImages, submitEval, closeEval, craftCanvas, craftPlaced, showCraftFinish, craftStamps, selectedStamp, updateHammer, placeStamp, finishCraft, closeCraftModal, hammerActive, isHitting, mouseX, mouseY, randomizedBones, shuffledShelfBones
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

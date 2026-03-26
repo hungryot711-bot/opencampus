@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>河原医療大学校 作業療法学科 1日体験授業</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        html, body { height: 100%; margin: 0; overflow: hidden; position: fixed; width: 100%; background: #000; touch-action: manipulation; user-select: none; }
+        #app { height: 100%; display: flex; flex-direction: column; transition: background-color 0.5s; }
+        
+        /* 状態による背景色の切り替え */
+        .mode-craft { background-color: #fdf6e3; }
+        .mode-novel { background-color: #000; }
+
+        /* ノベルウィンドウ（黒ベース） */
+        .novel-box { background: rgba(0, 0, 0, 0.9); min-height: 140px; border: 2px solid #60a5fa; cursor: pointer; color: white; }
+        .bg-room { background-size: cover; background-position: center; transition: opacity 0.5s; }
+
+        /* コースター土台 */
+        .coaster-canvas {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            background: url('coaster_base.png') no-repeat center/cover;
+            background-color: #d2b48c;
+            border-radius: 50%;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            cursor: crosshair;
+            overflow: hidden;
+            border: 5px solid #b58900;
+        }
+
+        /* 刻印（シルエット透過） */
+        .stamped-mark {
+            position: absolute;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            filter: brightness(0) opacity(0.5);
+            mix-blend-mode: multiply;
+        }
+
+        /* ハンマー（最前面） */
+        .hammer-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 9999;
+        }
+        .hammer-img {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            background: url('hammer.png') no-repeat center/contain;
+            transform: translate(-30px, -60px) rotate(-30deg);
+            transition: transform 0.05s ease-out;
+            display: none;
+        }
+        .hammer-img.is-active { display: block; }
+        .hammer-img.is-hitting { transform: translate(-30px, -40px) rotate(0deg); }
+
+        /* スタンプ選択バー */
+        .stamp-selector {
+            display: flex;
+            gap: 12px;
+            padding: 15px;
+            background: #eee8d5;
+            overflow-x: auto;
+            border-top: 2px solid #93a1a1;
+            width: 100%;
+        }
+        .stamp-btn {
+            width: 60px; height: 60px; background: white; border: 3px solid transparent; border-radius: 12px; flex-shrink: 0; padding: 5px;
+        }
+        .stamp-btn.active { border-color: #cb4b16; background: #fdf6e3; }
+
+        .fade-enter-active, .fade-leave-active { transition: opacity 0.5s; }
+        .fade-enter-from, .fade-leave-to { opacity: 0; }
+    </style>
+</head>
+<body>
+    <div id="app" :class="novelActive || showFinishModal ? 'mode-novel' : 'mode-craft'">
+        
+        <div v-if="novelActive" class="absolute inset-0 bg-room -z-10" :style="bgStyle"></div>
+        
+        <transition name="fade">
+            <div v-if="currentCharacterImg" :key="currentCharacterImg" class="absolute bottom-48 w-full flex justify-center z-10">
+                <img :src="currentCharacterImg" @error="(e) => e.target.style.display='none'" class="h-80 object-contain">
+            </div>
+        </transition>
+
+        <div class="hammer-layer">
+            <div class="hammer-img" :class="{'is-active': hammerVisible, 'is-hitting': isHitting}" :style="{ left: mouseX + 'px', top: mouseY + 'px' }"></div>
+        </div>
+
+        <div class="flex-1 flex flex-col relative">
+            
+            <template v-if="!novelActive && !showFinishModal">
+                <div class="p-4 bg-[#859900] text-white shadow-md flex justify-between items-center">
+                    <div class="text-left">
+                        <h2 class="text-lg font-bold">4限目：基礎作業学</h2>
+                        <p class="text-[10px] opacity-90">スタンプを選んでコースターをデザインしよう</p>
+                    </div>
+                    <button @click="finishDesign" class="bg-[#cb4b16] px-5 py-2 rounded-lg font-bold shadow-lg text-sm active:scale-95">完成！</button>
+                </div>
+
+                <div class="flex-1 flex flex-col items-center justify-center p-4 relative" @mousedown="updatePos" @touchstart="updatePos">
+                    <div class="coaster-canvas" @click="placeStamp" ref="canvas">
+                        <img v-for="(s, i) in placedStamps" :key="i" :src="s.src" class="stamped-mark" :style="{ left: s.x + 'px', top: s.y + 'px', width: s.size + 'px' }">
+                    </div>
+                </div>
+
+                <div class="stamp-selector">
+                    <button v-for="s in stampList" :key="s.id" @click="selectedStamp = s" class="stamp-btn flex items-center justify-center" :class="{ active: selectedStamp.id === s.id }">
+                        <img :src="s.src" class="max-w-full max-h-full object-contain">
+                    </button>
+                </div>
+            </template>
+
+            <transition name="fade">
+                <div v-if="showFinishModal" class="absolute inset-0 z-50 flex items-center justify-center p-6 bg-black/90 text-center">
+                    <div class="bg-gray-800 p-8 rounded-3xl shadow-2xl border-4 border-[#859900] w-full text-white">
+                        <h3 class="text-3xl font-black text-[#859900] mb-2">完成！</h3>
+                        <p class="mb-8 text-gray-300">素敵な作品ができましたね！</p>
+                        
+                        <div class="coaster-canvas mx-auto mb-10 pointer-events-none scale-110 shadow-none border-none">
+                             <img v-for="(s, i) in placedStamps" :key="'f-'+i" :src="s.src" class="stamped-mark" :style="{ left: s.x + 'px', top: s.y + 'px', width: s.size + 'px' }">
+                        </div>
+
+                        <button @click="startEnding" class="w-full bg-blue-600 text-white py-4 rounded-xl font-bold text-lg active:scale-95">次へ進む</button>
+                    </div>
+                </div>
+            </transition>
+
+            <div v-if="novelActive" class="absolute bottom-0 w-full p-4 pb-12 flex flex-col z-20">
+                <div v-if="currentName" class="inline-block bg-blue-600 px-4 py-1 rounded-t-lg text-sm font-bold ml-2 self-start">{{ currentName }}</div>
+                <div class="novel-box w-full p-6 rounded-lg shadow-2xl relative" @click="novelStep">
+                    <p class="text-lg leading-relaxed whitespace-pre-wrap">{{ currentMessage }}</p>
+                    <div class="absolute bottom-2 right-4 animate-bounce text-xs text-blue-300">▼ CLICK</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, computed } = Vue;
+
+        createApp({
+            setup() {
+                const novelActive = ref(false);
+                const novelIndex = ref(0);
+                const canvas = ref(null);
+                const placedStamps = ref([]);
+                const showFinishModal = ref(false);
+                const hammerVisible = ref(false);
+                const isHitting = ref(false);
+                const mouseX = ref(0);
+                const mouseY = ref(0);
+
+                const stampList = ref([
+                    { id: 1, src: 'image_5.png', size: 50 },
+                    { id: 2, src: 'image_6.png', size: 45 },
+                    { id: 3, src: 'image_7.png', size: 45 },
+                    { id: 4, src: 'image_8.png', size: 50 },
+                    { id: 5, src: 'image_9.png', size: 45 }
+                ]);
+                const selectedStamp = ref(stampList.value[0]);
+
+                const novelScenario = [
+                    { name: 'システム', text: '基礎作業学の授業が終了しました。\n放課後、クラスメイトたちが集まってきました。', bg: 'gate.jpg', img: '' },
+                    { name: 'Aちゃん', text: '今日の体験授業、どうだった？\n革細工、すごく集中して作ってたね！いい感じだよ！', bg: 'gate.jpg', img: 'a-chan.png' },
+                    { name: 'Sくん', text: '作業療法学科って、こうして「生活の中の動き」を深く学んでいくんだ。難しさもあるけど、やりがいがあるよ。', bg: 'gate.jpg', img: 's-kun.png' },
+                    { name: 'Yちゃん', text: '昼休みのお店もおいしかったでしょ？（笑）\n河原医療は学校生活も楽しいよ！', bg: 'gate.jpg', img: 'y-chan.png' },
+                    { name: 'Wさん', text: '3限目の評価学みたいに、身体の不思議に触れるのも面白いよ。\nみんなと学べるの、楽しみにしてるね。', bg: 'gate.jpg', img: 'w-san.png' },
+                    { name: 'Hくん', text: 'もし迷ってるなら、次はオープンキャンパスに来てみて！\n僕たちも先輩として案内するからさ。', bg: 'gate.jpg', img: 'h-kun.png' },
+                    { name: '丹生谷', text: '1日体験、お疲れ様。人の人生に寄り添う素晴らしい仕事だ。\n君の未来を、ここ河原医療大学校で一緒にデザインしていける日を待っているよ。', bg: 'gate.jpg', img: 'teacher.png' },
+                    { name: 'クラスメイト一同', text: '今日は本当にありがとう！\n河原医療大学校で待ってるよー！', bg: 'gate.jpg', img: 'all-students.png' },
+                    { name: 'ホームページへ移動', text: '（クリックするとホームページへ移動します）', bg: 'black', img: '', link: 'https://medical.kawahara.ac.jp/academics/ot/' }
+                ];
+
+                const currentNovel = computed(() => novelScenario[novelIndex.value]);
+                const currentName = computed(() => currentNovel.value?.name || '');
+                const currentMessage = computed(() => currentNovel.value?.text || '');
+                const bgStyle = computed(() => currentNovel.value?.bg ? { backgroundImage: `url(${currentNovel.value.bg})` } : {});
+                const currentCharacterImg = computed(() => currentNovel.value?.img || '');
+
+                const updatePos = (e) => {
+                    const clientX = e.clientX || (e.touches && e.touches[0].clientX);
+                    const clientY = e.clientY || (e.touches && e.touches[0].clientY);
+                    mouseX.value = clientX;
+                    mouseY.value = clientY;
+                };
+
+                const placeStamp = (e) => {
+                    updatePos(e);
+                    const rect = canvas.value.getBoundingClientRect();
+                    placedStamps.value.push({
+                        src: selectedStamp.value.src,
+                        x: mouseX.value - rect.left,
+                        y: mouseY.value - rect.top,
+                        size: selectedStamp.value.size
+                    });
+                    hammerVisible.value = true;
+                    isHitting.value = true;
+                    setTimeout(() => isHitting.value = false, 80);
+                    setTimeout(() => hammerVisible.value = false, 400);
+                    if (navigator.vibrate) navigator.vibrate(30);
+                };
+
+                const finishDesign = () => showFinishModal.value = true;
+                const startEnding = () => { showFinishModal.value = false; novelActive.value = true; };
+                const novelStep = () => {
+                    if (novelIndex.value < novelScenario.length - 1) novelIndex.value++;
+                    else if (currentNovel.value.link) window.location.href = currentNovel.value.link;
+                };
+
+                return {
+                    canvas, placedStamps, stampList, selectedStamp, placeStamp, updatePos,
+                    showFinishModal, finishDesign, startEnding,
+                    novelActive, novelIndex, novelStep, currentNovel, currentName, currentMessage, bgStyle, currentCharacterImg,
+                    hammerVisible, isHitting, mouseX, mouseY
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>2限目：解剖学 骨パズル</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        html, body { height: 100%; margin: 0; overflow: hidden; position: fixed; width: 100%; background: #f0f4f8; touch-action: none; user-select: none; }
+        #app { height: 100%; display: flex; flex-direction: column; }
+        
+        /* シルエット表示エリア */
+        .drop-zone { 
+            flex: 1; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            background: #fff; 
+            position: relative;
+            margin: 15px;
+            border-radius: 20px;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.05);
+            border: 2px solid #e2e8f0;
+        }
+
+        .silhouette-img {
+            max-height: 280px;
+            filter: brightness(0) opacity(0.1);
+            pointer-events: none;
+        }
+
+        /* 下部のパーツ置き場 */
+        .parts-shelf {
+            height: 160px;
+            background: #cbd5e1;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            align-items: center;
+            padding: 10px;
+            border-top-left-radius: 24px;
+            border-top-right-radius: 24px;
+            box-shadow: 0 -5px 15px rgba(0,0,0,0.1);
+        }
+
+        .bone-item {
+            width: 70px;
+            height: 110px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* 実際にドラッグされる画像 */
+        .draggable-bone {
+            width: 100%;
+            height: 100%;
+            object-contain: contain;
+            cursor: grab;
+            z-index: 100;
+            transition: transform 0.1s ease-out;
+            touch-action: none;
+        }
+        
+        .draggable-bone.is-dragging {
+            position: fixed;
+            pointer-events: none;
+            cursor: grabbing;
+            transform: scale(1.2);
+            z-index: 999;
+            filter: drop-shadow(0 10px 15px rgba(0,0,0,0.3));
+        }
+
+        .modal-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body class="text-slate-800 font-sans">
+    <div id="app" class="relative w-full max-w-md mx-auto h-full overflow-hidden bg-slate-100">
+        
+        <div class="p-4 bg-blue-600 text-white shadow-md text-center">
+            <h2 class="text-lg font-bold">2限目：解剖学パズル</h2>
+            <p class="text-xs opacity-90">ターゲットのシルエットに骨をはめよう！</p>
+        </div>
+
+        <div class="drop-zone" ref="dropZone">
+            <div v-if="currentBone" class="relative flex flex-col items-center">
+                <img :src="currentBone.imgSrc" class="silhouette-img" @error="handleImgError">
+                <div v-if="imgError" class="text-slate-300 font-bold text-center absolute inset-0 flex items-center justify-center">
+                    ここに「{{ currentBone.name }}」を運んで！
+                </div>
+                <div class="mt-4 text-sm font-bold text-blue-400 bg-blue-50 px-4 py-1 rounded-full border border-blue-100 shadow-sm">
+                    ターゲット：{{ currentBone.name }}
+                </div>
+            </div>
+        </div>
+
+        <div class="parts-shelf">
+            <div v-for="bone in bones" :key="bone.id" class="bone-item">
+                <img v-if="!bone.placed"
+                     :src="bone.imgSrc" 
+                     class="draggable-bone"
+                     :class="{'is-dragging': isDragging && dragTarget.id === bone.id}"
+                     :style="isDragging && dragTarget.id === bone.id ? dragStyle : {}"
+                     @mousedown="startDrag($event, bone)"
+                     @touchstart="startDrag($event, bone)"
+                     @error="handleImgError">
+            </div>
+        </div>
+
+        <transition name="fade">
+            <div v-if="showDescription" class="modal-overlay">
+                <div class="bg-white rounded-3xl p-6 w-full shadow-2xl border-4 border-blue-400 max-w-[90%]">
+                    <div class="text-center mb-4">
+                        <span class="text-5xl">✅</span>
+                        <h3 class="text-2xl font-black text-blue-600 mt-2">{{ currentBone.name }}</h3>
+                    </div>
+                    <div class="bg-blue-50 p-4 rounded-xl mb-6 text-sm leading-relaxed text-slate-700 border-l-4 border-blue-400">
+                        {{ currentBone.description }}
+                    </div>
+                    <button @click="nextBone" class="w-full bg-blue-600 text-white py-4 rounded-full font-bold shadow-lg active:scale-95 transition text-lg">
+                        {{ currentIndex < bones.length - 1 ? '次の骨へ' : '全クリア！終了する' }}
+                    </button>
+                </div>
+            </div>
+        </transition>
+
+    </div>
+
+    <script>
+        const { createApp, ref, computed } = Vue;
+
+        createApp({
+            setup() {
+                const dropZone = ref(null);
+                const isDragging = ref(false);
+                const dragTarget = ref(null);
+                const dragX = ref(0);
+                const dragY = ref(0);
+                const showDescription = ref(false);
+                const imgError = ref(false);
+                const currentIndex = ref(0);
+
+                const bones = ref([
+                    { id: 1, name: '胸骨', imgSrc: 'kyokotsu.png', description: '胸の中央にある骨です。作業療法では呼吸リハビリなどでこの周囲の可動性をチェックすることがあります。', placed: false },
+                    { id: 2, name: '肩甲骨', imgSrc: 'kenkou.png', description: '腕をスムーズに動かすための土台です。OTは食事や着替えの動作分析で、この骨の動きを重視します。', placed: false },
+                    { id: 3, name: '上腕骨', imgSrc: 'jouwan.png', description: '肩と肘をつなぐ太い骨です。生活動作のリーチ（手を伸ばす動作）に大きく関わります。', placed: false },
+                    { id: 4, name: '大腿骨', imgSrc: 'daitai.png', description: '人体で最も長い骨です。立ち上がりや歩行など、下肢のADL（日常生活動作）訓練において非常に重要です。', placed: false },
+                    { id: 5, name: '脛骨', imgSrc: 'keikotsu.png', description: '下腿の太い方の骨です。膝の曲げ伸ばしや、立位保持の安定性に欠かせない部位です。', placed: false }
+                ]);
+
+                const currentBone = computed(() => bones.value[currentIndex.value]);
+
+                const dragStyle = computed(() => ({
+                    left: `${dragX.value}px`,
+                    top: `${dragY.value}px`,
+                    width: '80px',
+                    height: '120px'
+                }));
+
+                const startDrag = (e, bone) => {
+                    // 出題中の骨以外は動かせない
+                    if (bone.id !== currentBone.value.id) return;
+
+                    isDragging.value = true;
+                    dragTarget.value = bone;
+                    moveAt(e);
+
+                    window.addEventListener('mousemove', onDrag);
+                    window.addEventListener('touchmove', onDrag, { passive: false });
+                    window.addEventListener('mouseup', endDrag);
+                    window.addEventListener('touchend', endDrag);
+                };
+
+                const onDrag = (e) => {
+                    if (!isDragging.value) return;
+                    if (e.cancelable) e.preventDefault();
+                    moveAt(e);
+                };
+
+                const moveAt = (e) => {
+                    const pageX = e.type.includes('touch') ? e.touches[0].clientX : e.clientX;
+                    const pageY = e.type.includes('touch') ? e.touches[0].clientY : e.clientY;
+                    // 指やマウスの「中心」に画像がくるように調整
+                    dragX.value = pageX - 40; 
+                    dragY.value = pageY - 60;
+                };
+
+                const endDrag = (e) => {
+                    if (!isDragging.value) return;
+
+                    // 判定ロジック
+                    const rect = dropZone.value.getBoundingClientRect();
+                    const centerX = dragX.value + 40;
+                    const centerY = dragY.value + 60;
+
+                    // シルエットエリア内にドロップしたか判定
+                    if (centerX > rect.left && centerX < rect.right && 
+                        centerY > rect.top && centerY < rect.bottom) {
+                        showDescription.value = true;
+                        dragTarget.value.placed = true;
+                        if (navigator.vibrate) navigator.vibrate(50);
+                    }
+
+                    isDragging.value = false;
+                    window.removeEventListener('mousemove', onDrag);
+                    window.removeEventListener('touchmove', onDrag);
+                    window.removeEventListener('mouseup', endDrag);
+                    window.removeEventListener('touchend', endDrag);
+                };
+
+                const nextBone = () => {
+                    showDescription.value = false;
+                    imgError.value = false;
+                    if (currentIndex.value < bones.value.length - 1) {
+                        currentIndex.value++;
+                    } else {
+                        alert("2限目：解剖学パズルをすべてクリアしました！\n次は3限目（評価学）に進みます。");
+                        // 統合時はここでメイン画面へ遷移
+                    }
+                };
+
+                const handleImgError = () => { imgError.value = true; };
+
+                return {
+                    bones, currentBone, isDragging, dragTarget, dragStyle,
+                    showDescription, nextBone, startDrag, dropZone, imgError, handleImgError, currentIndex
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
